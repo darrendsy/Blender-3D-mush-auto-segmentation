@@ -5,6 +5,18 @@ with automatic cluster detection via eigengap heuristic.
 
 Forked from and inspired by [kugelrund/mesh_segmentation](https://github.com/kugelrund/mesh_segmentation).
 
+### Changes from original
+
+- **Eigengap auto-k**: Automatically detects optimal cluster count instead of requiring manual k
+- **3D View Panel UI**: Side panel (AutoSeg tab) for convenient parameter adjustment, no F3 search needed
+- **Blender 5.0+**: Updated for modern Blender API compatibility
+- **Eigengap heuristic** for spectral clustering auto-k detection
+- **Removed pre-separate check**: Spectral clustering naturally handles disconnected mesh components
+- **Fixed mode switching**: Automatic Edit/Object mode handling for safe mesh data access
+- **Python 3.12+**: Replaced deprecated `imp` with `importlib`
+- **Restructured layout**: Source files at add-on root for reliable zip installation
+- **Integrated examples**: Real segmentation results in documentation
+
 ## Requirements
 
 - Blender 5.0+
