@@ -1,17 +1,59 @@
-mesh_segmentation
-=================
+# 3D Mesh Auto Segmentation
 
-A simple python addon for blender using spectral clustering to segment meshes. Uses [numpy](http://www.numpy.org/) and [scipy](http://www.scipy.org/) for matrix calculations.
-Developed as a project for the spectral-clustering course of University Bremen. Based on the paper "Segmentation of 3D Meshes through Spectral Clustering" by Rong Liu and Hao Zhang (https://doi.org/10.1109/PCCGA.2004.1348360).
-### Usage
+Blender add-on for spectral clustering mesh segmentation
+with automatic cluster detection via eigengap heuristic.
 
- - Install [scipy](http://scipy.org/install.html) in the Python installation that is used by Blender. On Linux this should usually be the system Python, so simply installing *scipy* with your package manager should work. On Windows there will usually be a separate Python installation coming with Blender, so it's a bit more tricky. Perhaps the simplest way is to open a command prompt or power shell with admin rights, navigate to "YOUR_BLENDER_PATH/python/bin" and run `./python -m ensurepip` followed by `./python -m pip install scipy`
- - Download "mesh_segmentation.zip" for the version you need from the [Release page](https://github.com/kugelrund/mesh_segmentation/releases).
- - Open Blender, go to "Edit -> Preferences -> Add-ons" and click on "Install...". Select the "mesh_segmentation.zip" archive that you just downloaded.
- - In the list, search for "Mesh Segmentation" and activate the add-on by ticking the box at the right.
+Forked from and inspired by [kugelrund/mesh_segmentation](https://github.com/kugelrund/mesh_segmentation).
 
-Make sure you have "Developer Extras" enabled ("Edit -> Preferences -> Interface -> Developer Extra") so that the addon operator can be found in the menu search (F3).
-Now you can select an object in the 3D viewport, hit F3 and search for "Segment Mesh". Clicking on that entry shows the addon in a popup.
+## Requirements
 
-<img src="example-results/hand.png" alt="Hand">
-You can find more examples in the example-results folder.
+- Blender 5.0+
+- SciPy (not bundled with Blender)
+
+## Installation
+
+1. **Install SciPy** — open Blender's Scripting workspace and run:
+
+```python
+import subprocess, sys
+subprocess.check_call([sys.executable, "-m", "pip", "install", "scipy"])
+```
+
+2. **Install add-on** — Edit → Preferences → Add-ons → Install...
+3. Select the .zip file
+4. Enable "3D Mesh Auto Segmentation"
+
+## Usage
+
+1. Select a mesh, enter Edit Mode
+2. Open the side panel (N) → AutoSeg tab
+3. Adjust parameters and click "Segment Mesh"
+
+## Parameters
+
+| Parameter | Default | Description |
+|---|---|---|
+| Action | assignMaterials | What to do with segments |
+| k | 2 | Number of clusters (Fixed mode) |
+| k method | Fixed | Fixed or Auto (eigengap) |
+| Max clusters | 10 | Upper bound for auto detection |
+| Delta | 0.03 | Geodesic vs angular distance weight |
+| Eta | 0.15 | Convex vs concave penalty weight |
+| EV method | sparse | Eigen decomposition method |
+| k-means init | Liu & Zhang | k-means initialization |
+
+## Examples
+
+| Mesh | Result |
+|---|---|
+| Monkey Head | ![](examples/monkeyhead.png) |
+
+## Algorithm
+
+Spectral clustering on the dual graph of the mesh.
+Based on "Segmentation of 3D Meshes through Spectral Clustering"
+by Rong Liu and Hao Zhang (DOI: 10.1109/PCCGA.2004.1348360).
+
+## License
+
+MIT - see [LICENSE](LICENSE)

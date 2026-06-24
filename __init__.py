@@ -3,9 +3,11 @@
 # (https://doi.org/10.1109/PCCGA.2004.1348360).
 
 bl_info = {
-    "name": "Mesh Segmentation",
-    "description": "Segments an object and applies an action on each segment",
+    "name": "3D Mesh Auto Segmentation",
+    "author": "darrendys",
+    "version": (0, 0, 2),
     "blender": (5, 0, 0),
+    "description": "Spectral clustering mesh segmentation with eigengap auto-k",
     "category": "Mesh"}
 
 import bpy
@@ -121,7 +123,7 @@ class MeshSegmentation(bpy.types.Operator):
 
 
 class VIEW3D_PT_mesh_segmentation(bpy.types.Panel):
-    bl_category = "Mesh"
+    bl_category = "AutoSeg"
     bl_label = "Segmentation"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
