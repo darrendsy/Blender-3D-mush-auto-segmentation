@@ -5,26 +5,19 @@
 bl_info = {
     "name": "Mesh Segmentation",
     "description": "Segments an object and applies an action on each segment",
-    "blender": (2, 80, 0),
+    "blender": (5, 0, 0),
     "category": "Mesh"}
 
 import bpy
-from mesh_segmentation import segmentation
-from mesh_segmentation import actions
+from . import segmentation
+from . import actions
 # developing purpose for reloading modules if already imported
-import imp
-imp.reload(segmentation)
-imp.reload(actions)
+import importlib
+importlib.reload(segmentation)
+importlib.reload(actions)
 
 
-class MeshSegmentation(bpy.types.Operator):
-    """Segment a mesh"""
-
-    bl_idname = "mesh.mesh_segmentation"
-    bl_label = "Segment Mesh"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    # parameters
+class MeshSegmentationSettings(bpy.types.PropertyGroup):
     action: bpy.props.EnumProperty(name ="Action",
                                    items = [('assignMaterials',
                                              "Assign materials",
@@ -37,6 +30,18 @@ class MeshSegmentation(bpy.types.Operator):
                              description = "Amount of clusters",
                              min = 2,
                              default = 2)
+    k_method: bpy.props.EnumProperty(name = "k method",
+        items = [('fixed', "Fixed", "Use a fixed number of clusters"),
+                 ('auto', "Auto", "Automatically detect number of clusters "
+                                  "using eigengap heuristic")],
+        description = "How to determine the number of clusters",
+        default = 'fixed')
+    max_k: bpy.props.IntProperty(name = "Max clusters",
+                                 description = "Maximum number of clusters to "
+                                               "consider when auto-detecting",
+                                 min = 3,
+                                 max = 20,
+                                 default = 10)
     delta: bpy.props.FloatProperty(name = "Delta",
                                    description = "Set close to zero for more "
                                                  "importance on the angular "
@@ -73,37 +78,93 @@ class MeshSegmentation(bpy.types.Operator):
         description = "Method to use for initializing centroids for k-means.",
         default = 'liu_zhang')
 
+
+class MeshSegmentation(bpy.types.Operator):
+    """Segment a mesh"""
+
+    bl_idname = "mesh.mesh_segmentation"
+    bl_label = "Segment Mesh"
+    bl_options = {'REGISTER', 'UNDO'}
+
     def execute(self, context):
-        """Executes the segmentation"""
-        if bpy.ops.mesh.separate(type='LOOSE') != {'CANCELLED'}:
-            self.report({'ERROR'}, "Separated not connected parts, choose "
-                                   "one of them for segmentation!")
-            return {'CANCELLED'}
-        else:
-            segmentation.segment_mesh(mesh = context.active_object.data,
-                                      k = self.k,
-                                      coefficients = (self.delta, self.eta),
-                                      action = getattr(actions, self.action),
-                                      ev_method = self.ev_method,
-                                      kmeans_init = self.kmeans_init)
-            return {'FINISHED'}
+        """Segments the active mesh"""
+        settings = context.scene.mesh_seg_settings
+
+        # ensure Object Mode for safe mesh data access
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+        print(f"mesh_segmentation: k={settings.k}  k_method={settings.k_method}"
+              f"  max_k={settings.max_k}  delta={settings.delta:.3f}"
+              f"  eta={settings.eta:.3f}")
+
+        segmentation.segment_mesh(mesh = context.active_object.data,
+                                   k = settings.k,
+                                   k_method = settings.k_method,
+                                   max_k = settings.max_k,
+                                   coefficients = (settings.delta,
+                                                   settings.eta),
+                                   action = getattr(actions,
+                                                    settings.action),
+                                   ev_method = settings.ev_method,
+                                   kmeans_init = settings.kmeans_init)
+
+        # switch back to Edit Mode for visual feedback
+        bpy.ops.object.mode_set(mode='EDIT')
+        return {'FINISHED'}
 
     def invoke(self, context, event):
         if context.active_object.type == 'MESH':
-            return context.window_manager.invoke_props_dialog(self)
+            return self.execute(context)
         else:
             self.report({'ERROR'}, "Selected object is not a mesh!")
             return {'CANCELLED'}
 
 
+class VIEW3D_PT_mesh_segmentation(bpy.types.Panel):
+    bl_category = "Mesh"
+    bl_label = "Segmentation"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_context = 'mesh_edit'
+
+    @classmethod
+    def poll(cls, context):
+        return (context.active_object is not None
+                and context.active_object.type == 'MESH')
+
+    def draw(self, context):
+        layout = self.layout
+        settings = context.scene.mesh_seg_settings
+
+        layout.prop(settings, "action")
+        layout.prop(settings, "k_method")
+        if settings.k_method == 'fixed':
+            layout.prop(settings, "k")
+        else:
+            layout.prop(settings, "max_k")
+        layout.prop(settings, "delta")
+        layout.prop(settings, "eta")
+        layout.prop(settings, "ev_method")
+        layout.prop(settings, "kmeans_init")
+        layout.separator()
+        layout.operator("mesh.mesh_segmentation", text="Segment Mesh")
+
+
 def register():
     """Registers the addon in blender"""
+    bpy.utils.register_class(MeshSegmentationSettings)
     bpy.utils.register_class(MeshSegmentation)
+    bpy.utils.register_class(VIEW3D_PT_mesh_segmentation)
+    bpy.types.Scene.mesh_seg_settings = bpy.props.PointerProperty(
+        type=MeshSegmentationSettings)
 
 
 def unregister():
     """Unregisters the addon from blender"""
+    del bpy.types.Scene.mesh_seg_settings
+    bpy.utils.unregister_class(VIEW3D_PT_mesh_segmentation)
     bpy.utils.unregister_class(MeshSegmentation)
+    bpy.utils.unregister_class(MeshSegmentationSettings)
 
 
 # developing purpose for registering when run from blender texteditor

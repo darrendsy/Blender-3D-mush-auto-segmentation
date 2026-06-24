@@ -148,7 +148,7 @@ def _initial_guess(Q, k):
     return chosen
 
 
-def segment_mesh(mesh, k, coefficients, action, ev_method, kmeans_init):
+def segment_mesh(mesh, k, k_method, max_k, coefficients, action, ev_method, kmeans_init):
     """Segments the given mesh into k clusters and performs the given
     action for each cluster
     """
@@ -166,12 +166,22 @@ def segment_mesh(mesh, k, coefficients, action, ev_method, kmeans_init):
     # graph laplacian
     L = ((W * Dsqrt).transpose() * Dsqrt).transpose()
 
-    print("mesh_segmentation: Calculating eigenvectors...")
-    # get eigenvectors
-    if ev_method == 'dense':
-        _, V = scipy.linalg.eigh(L, eigvals = (L.shape[0] - k, L.shape[0] - 1))
+    if k_method == 'auto':
+        print("mesh_segmentation: Auto-detecting k using eigengap heuristic...")
+        eigenvalues, V = scipy.sparse.linalg.eigsh(L, max_k + 1, which='LA')
+        eigenvalues_desc = eigenvalues[::-1]
+        V_desc = V[:, ::-1]
+        gaps = numpy.diff(eigenvalues_desc)
+        k_detected = numpy.argmax(gaps[1:]) + 2
+        V = V_desc[:, :k_detected]
+        k = k_detected
+        print(f"mesh_segmentation: Detected k = {k}")
     else:
-        _, V = scipy.sparse.linalg.eigsh(L, k)
+        print("mesh_segmentation: Calculating eigenvectors...")
+        if ev_method == 'dense':
+            _, V = scipy.linalg.eigh(L, eigvals = (L.shape[0] - k, L.shape[0] - 1))
+        else:
+            _, V = scipy.sparse.linalg.eigsh(L, k)
     # normalize each row to unit length
     V /= numpy.linalg.norm(V, axis=1)[:,None]
 
