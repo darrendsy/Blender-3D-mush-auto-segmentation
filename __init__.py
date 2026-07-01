@@ -92,34 +92,49 @@ class MeshSegmentation(bpy.types.Operator):
         """Segments the active mesh"""
         settings = context.scene.mesh_seg_settings
 
+        action_func = getattr(actions, settings.action, None)
+        if action_func is None:
+            self.report({'ERROR'}, f"Unknown action '{settings.action}'")
+            return {'CANCELLED'}
+
         # ensure Object Mode for safe mesh data access
-        bpy.ops.object.mode_set(mode='OBJECT')
+        try:
+            bpy.ops.object.mode_set(mode='OBJECT')
+        except RuntimeError as e:
+            self.report({'ERROR'}, f"Failed to switch to Object mode: {e}")
+            return {'CANCELLED'}
 
         print(f"mesh_segmentation: k={settings.k}  k_method={settings.k_method}"
               f"  max_k={settings.max_k}  delta={settings.delta:.3f}"
               f"  eta={settings.eta:.3f}")
 
-        segmentation.segment_mesh(mesh = context.active_object.data,
-                                   k = settings.k,
-                                   k_method = settings.k_method,
-                                   max_k = settings.max_k,
-                                   coefficients = (settings.delta,
-                                                   settings.eta),
-                                   action = getattr(actions,
-                                                    settings.action),
-                                   ev_method = settings.ev_method,
-                                   kmeans_init = settings.kmeans_init)
+        try:
+            segmentation.segment_mesh(
+                mesh=context.active_object.data,
+                k=settings.k,
+                k_method=settings.k_method,
+                max_k=settings.max_k,
+                coefficients=(settings.delta, settings.eta),
+                action=action_func,
+                ev_method=settings.ev_method,
+                kmeans_init=settings.kmeans_init,
+            )
+        except Exception as e:
+            self.report({'ERROR'}, f"Segmentation failed: {e}")
+            return {'CANCELLED'}
 
         # switch back to Edit Mode for visual feedback
         bpy.ops.object.mode_set(mode='EDIT')
         return {'FINISHED'}
 
     def invoke(self, context, event):
-        if context.active_object.type == 'MESH':
-            return self.execute(context)
-        else:
+        if context.active_object is None:
+            self.report({'ERROR'}, "No active object selected")
+            return {'CANCELLED'}
+        if context.active_object.type != 'MESH':
             self.report({'ERROR'}, "Selected object is not a mesh!")
             return {'CANCELLED'}
+        return self.execute(context)
 
 
 class VIEW3D_PT_mesh_segmentation(bpy.types.Panel):
