@@ -81,6 +81,10 @@ class MeshSegmentationSettings(bpy.types.PropertyGroup):
         default = 'liu_zhang')
 
 
+# Whitelist of permitted action names to prevent arbitrary attribute access
+_ALLOWED_ACTIONS = frozenset(['assignMaterials'])
+
+
 class MeshSegmentation(bpy.types.Operator):
     """Segment a mesh"""
 
@@ -90,7 +94,23 @@ class MeshSegmentation(bpy.types.Operator):
 
     def execute(self, context):
         """Segments the active mesh"""
+        obj = context.active_object
+        if obj is None or obj.type != 'MESH':
+            self.report({'ERROR'}, "No active mesh object")
+            return {'CANCELLED'}
+
         settings = context.scene.mesh_seg_settings
+
+        # validate action against whitelist before dispatch
+        if settings.action not in _ALLOWED_ACTIONS:
+            self.report({'ERROR'},
+                        f"Unknown action: {settings.action}")
+            return {'CANCELLED'}
+        action_func = getattr(actions, settings.action, None)
+        if action_func is None or not callable(action_func):
+            self.report({'ERROR'},
+                        f"Action not callable: {settings.action}")
+            return {'CANCELLED'}
 
         # ensure Object Mode for safe mesh data access
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -99,14 +119,13 @@ class MeshSegmentation(bpy.types.Operator):
               f"  max_k={settings.max_k}  delta={settings.delta:.3f}"
               f"  eta={settings.eta:.3f}")
 
-        segmentation.segment_mesh(mesh = context.active_object.data,
+        segmentation.segment_mesh(mesh = obj.data,
                                    k = settings.k,
                                    k_method = settings.k_method,
                                    max_k = settings.max_k,
                                    coefficients = (settings.delta,
                                                    settings.eta),
-                                   action = getattr(actions,
-                                                    settings.action),
+                                   action = action_func,
                                    ev_method = settings.ev_method,
                                    kmeans_init = settings.kmeans_init)
 
@@ -115,7 +134,8 @@ class MeshSegmentation(bpy.types.Operator):
         return {'FINISHED'}
 
     def invoke(self, context, event):
-        if context.active_object.type == 'MESH':
+        if context.active_object is not None and \
+           context.active_object.type == 'MESH':
             return self.execute(context)
         else:
             self.report({'ERROR'}, "Selected object is not a mesh!")
